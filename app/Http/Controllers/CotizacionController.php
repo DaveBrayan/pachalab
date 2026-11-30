@@ -244,57 +244,82 @@ class CotizacionController extends Controller
 
         // 2. Insertar directamente en MySQL PachaDash (pachadash.cotizaciones)
         try {
-            $dashEnv = 'D:/Dave/Proyectos/Pachabol/Pachabol/PachaDash/.env';
-            $dbHost = '127.0.0.1';
-            $dbPort = '3306';
-            $dbName = 'pachadash';
-            $dbUser = 'root';
-            $dbPass = '';
+            // A. Si PachaLab ya está configurado con MySQL y la tabla cotizaciones existe
+            if (config('database.default') === 'mysql' && Schema::hasTable('cotizaciones')) {
+                DB::table('cotizaciones')->updateOrInsert(
+                    ['codigo' => $record['codigo']],
+                    [
+                        'tipo' => $record['tipo'],
+                        'tipo_nombre' => $record['tipo_nombre'],
+                        'cliente_nombre' => $record['cliente_nombre'],
+                        'cliente_email' => $record['cliente_email'],
+                        'cliente_telefono' => $record['cliente_telefono'],
+                        'cliente_empresa' => $record['cliente_empresa'],
+                        'departamento' => $record['departamento'],
+                        'cargo' => $record['cargo'],
+                        'total' => $record['total'],
+                        'items' => json_encode($record['items'], JSON_UNESCAPED_UNICODE),
+                        'detalles' => $record['detalles'],
+                        'estado' => $record['estado'],
+                        'email_enviado' => $record['email_enviado'],
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]
+                );
+            } else {
+                // B. Fallback: Conectar vía PDO leyendo dinámicamente el .env de PachaDash
+                $dashEnv = $this->getPachaDashEnvFile();
+                $dbHost = '127.0.0.1';
+                $dbPort = '3306';
+                $dbName = 'pachadash';
+                $dbUser = 'root';
+                $dbPass = '';
 
-            if (File::exists($dashEnv)) {
-                $envText = File::get($dashEnv);
-                if (preg_match('/^DB_HOST=(.*)$/m', $envText, $m)) $dbHost = trim($m[1], " \t\n\r\"'");
-                if (preg_match('/^DB_PORT=(.*)$/m', $envText, $m)) $dbPort = trim($m[1], " \t\n\r\"'");
-                if (preg_match('/^DB_DATABASE=(.*)$/m', $envText, $m)) $dbName = trim($m[1], " \t\n\r\"'");
-                if (preg_match('/^DB_USERNAME=(.*)$/m', $envText, $m)) $dbUser = trim($m[1], " \t\n\r\"'");
-                if (preg_match('/^DB_PASSWORD=(.*)$/m', $envText, $m)) $dbPass = trim($m[1], " \t\n\r\"'");
+                if (File::exists($dashEnv)) {
+                    $envText = File::get($dashEnv);
+                    if (preg_match('/^DB_HOST=(.*)$/m', $envText, $m)) $dbHost = trim($m[1], " \t\n\r\"'");
+                    if (preg_match('/^DB_PORT=(.*)$/m', $envText, $m)) $dbPort = trim($m[1], " \t\n\r\"'");
+                    if (preg_match('/^DB_DATABASE=(.*)$/m', $envText, $m)) $dbName = trim($m[1], " \t\n\r\"'");
+                    if (preg_match('/^DB_USERNAME=(.*)$/m', $envText, $m)) $dbUser = trim($m[1], " \t\n\r\"'");
+                    if (preg_match('/^DB_PASSWORD=(.*)$/m', $envText, $m)) $dbPass = trim($m[1], " \t\n\r\"'");
+                }
+
+                $pdo = new \PDO(
+                    "mysql:host={$dbHost};port={$dbPort};dbname={$dbName};charset=utf8mb4",
+                    $dbUser,
+                    $dbPass,
+                    [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]
+                );
+
+                $stmt = $pdo->prepare("
+                    INSERT INTO cotizaciones
+                    (codigo, tipo, tipo_nombre, cliente_nombre, cliente_email, cliente_telefono, cliente_empresa, departamento, cargo, total, items, detalles, estado, email_enviado, created_at, updated_at)
+                    VALUES
+                    (:codigo, :tipo, :tipo_nombre, :cliente_nombre, :cliente_email, :cliente_telefono, :cliente_empresa, :departamento, :cargo, :total, :items, :detalles, :estado, :email_enviado, :created_at, :updated_at)
+                    ON DUPLICATE KEY UPDATE
+                    email_enviado = VALUES(email_enviado),
+                    updated_at = VALUES(updated_at)
+                ");
+
+                $stmt->execute([
+                    ':codigo' => $record['codigo'],
+                    ':tipo' => $record['tipo'],
+                    ':tipo_nombre' => $record['tipo_nombre'],
+                    ':cliente_nombre' => $record['cliente_nombre'],
+                    ':cliente_email' => $record['cliente_email'],
+                    ':cliente_telefono' => $record['cliente_telefono'],
+                    ':cliente_empresa' => $record['cliente_empresa'],
+                    ':departamento' => $record['departamento'],
+                    ':cargo' => $record['cargo'],
+                    ':total' => $record['total'],
+                    ':items' => json_encode($record['items'], JSON_UNESCAPED_UNICODE),
+                    ':detalles' => $record['detalles'],
+                    ':estado' => $record['estado'],
+                    ':email_enviado' => $record['email_enviado'],
+                    ':created_at' => $now,
+                    ':updated_at' => $now,
+                ]);
             }
-
-            $pdo = new \PDO(
-                "mysql:host={$dbHost};port={$dbPort};dbname={$dbName};charset=utf8mb4",
-                $dbUser,
-                $dbPass,
-                [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]
-            );
-
-            $stmt = $pdo->prepare("
-                INSERT INTO cotizaciones
-                (codigo, tipo, tipo_nombre, cliente_nombre, cliente_email, cliente_telefono, cliente_empresa, departamento, cargo, total, items, detalles, estado, email_enviado, created_at, updated_at)
-                VALUES
-                (:codigo, :tipo, :tipo_nombre, :cliente_nombre, :cliente_email, :cliente_telefono, :cliente_empresa, :departamento, :cargo, :total, :items, :detalles, :estado, :email_enviado, :created_at, :updated_at)
-                ON DUPLICATE KEY UPDATE
-                email_enviado = VALUES(email_enviado),
-                updated_at = VALUES(updated_at)
-            ");
-
-            $stmt->execute([
-                ':codigo' => $record['codigo'],
-                ':tipo' => $record['tipo'],
-                ':tipo_nombre' => $record['tipo_nombre'],
-                ':cliente_nombre' => $record['cliente_nombre'],
-                ':cliente_email' => $record['cliente_email'],
-                ':cliente_telefono' => $record['cliente_telefono'],
-                ':cliente_empresa' => $record['cliente_empresa'],
-                ':departamento' => $record['departamento'],
-                ':cargo' => $record['cargo'],
-                ':total' => $record['total'],
-                ':items' => json_encode($record['items'], JSON_UNESCAPED_UNICODE),
-                ':detalles' => $record['detalles'],
-                ':estado' => $record['estado'],
-                ':email_enviado' => $record['email_enviado'],
-                ':created_at' => $now,
-                ':updated_at' => $now,
-            ]);
         } catch (\Throwable $e) {
             Log::warning('Nota: No se pudo insertar directo a MySQL PachaDash (se sincronizará vía JSON): ' . $e->getMessage());
         }
@@ -586,5 +611,32 @@ class CotizacionController extends Controller
           </table>
         </body>
         </html>";
+    }
+
+    /**
+     * Localiza la ruta del archivo .env de PachaDash de forma dinámica tanto en local como en cPanel.
+     */
+    protected function getPachaDashEnvFile(): string
+    {
+        if ($custom = env('PACHADASH_PATH')) {
+            $path = rtrim($custom, '/\\') . '/.env';
+            if (File::exists($path)) return $path;
+        }
+
+        $candidates = [
+            base_path('../pachadash.pachabol.com/.env'),
+            base_path('../pachadash/.env'),
+            base_path('../PachaDash/.env'),
+            dirname(base_path()) . '/pachadash.pachabol.com/.env',
+            dirname(base_path()) . '/pachadash/.env',
+            dirname(base_path()) . '/PachaDash/.env',
+            'D:/Dave/Proyectos/Pachabol/Pachabol/PachaDash/.env',
+        ];
+
+        foreach ($candidates as $cand) {
+            if (File::exists($cand)) return $cand;
+        }
+
+        return base_path('../pachadash.pachabol.com/.env');
     }
 }
