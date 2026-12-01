@@ -44,7 +44,7 @@ class CotizacionController extends Controller
     protected function applyMailConfig(array $cfg): void
     {
         $isSsl = ($cfg['port'] == 465 || $cfg['encryption'] === 'ssl');
-        
+
         Config::set('mail.default', 'smtp');
         Config::set('mail.mailers.smtp.transport', 'smtp');
         Config::set('mail.mailers.smtp.scheme', $isSsl ? 'smtps' : null);
@@ -52,17 +52,11 @@ class CotizacionController extends Controller
         Config::set('mail.mailers.smtp.port', $cfg['port']);
         Config::set('mail.mailers.smtp.username', $cfg['username']);
         Config::set('mail.mailers.smtp.password', $cfg['password']);
+        Config::set('mail.mailers.smtp.verify_peer', false);
         Config::set('mail.from.address', $cfg['from_address']);
         Config::set('mail.from.name', $cfg['from_name']);
 
-        // Opciones de stream SSL tolerantes para certificados de cPanel compartidos
-        Config::set('mail.mailers.smtp.stream', [
-            'ssl' => [
-                'allow_self_signed' => true,
-                'verify_peer' => false,
-                'verify_peer_name' => false,
-            ]
-        ]);
+        Mail::purge('smtp');
     }
 
     /**
@@ -126,7 +120,7 @@ class CotizacionController extends Controller
         // 1. Envío al Cliente
         if ($cfg['notify_client'] && !empty($data['cliente_email'])) {
             try {
-                Mail::html($htmlContent, function ($message) use ($data, $cfg, $codigo, $tipoNombre, $tempPdfPath) {
+                Mail::mailer('smtp')->html($htmlContent, function ($message) use ($data, $cfg, $codigo, $tipoNombre, $tempPdfPath) {
                     $message->to($data['cliente_email'], $data['cliente_nombre'])
                             ->from($cfg['from_address'], $cfg['from_name'])
                             ->subject("Cotización {$tipoNombre} N° {$codigo} — PachaLab Pachabol");
@@ -150,7 +144,7 @@ class CotizacionController extends Controller
             try {
                 $empresaRespaldo = $data['cliente_empresa'] ?? 'Sin empresa';
                 $internalSubject = "[RESPALDO NUEVA COTIZACIÓN] {$tipoNombre} N° {$codigo} — {$data['cliente_nombre']} ({$empresaRespaldo})";
-                Mail::html($backupHtmlContent, function ($message) use ($cfg, $internalSubject, $tempPdfPath, $codigo) {
+                Mail::mailer('smtp')->html($backupHtmlContent, function ($message) use ($cfg, $internalSubject, $tempPdfPath, $codigo) {
                     $message->to($cfg['notify_email'])
                             ->from($cfg['from_address'], $cfg['from_name'])
                             ->subject($internalSubject);
@@ -367,7 +361,7 @@ class CotizacionController extends Controller
               <p style='color:#095b12; font-size:13px; font-weight:bold;'>El servicio de correo está listo para enviar cotizaciones oficiales a tus clientes.</p>
             </div>";
 
-            Mail::html($testHtml, function ($message) use ($target, $cfg) {
+            Mail::mailer('smtp')->html($testHtml, function ($message) use ($target, $cfg) {
                 $message->to($target)
                         ->from($cfg['from_address'], $cfg['from_name'])
                         ->subject("✓ Prueba de Conexión SMTP Exitosa - {$cfg['from_name']}");
