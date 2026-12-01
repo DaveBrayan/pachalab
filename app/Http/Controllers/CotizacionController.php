@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\CmsContentLoader;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\File;
@@ -11,25 +12,26 @@ use Illuminate\Support\Facades\Mail;
 class CotizacionController extends Controller
 {
     /**
-     * Obtiene la configuración de correo SMTP desde storage o variables de entorno.
+     * Obtiene la configuración de correo SMTP dando prioridad a la BD MySQL (PachaDash)
+     * y usando las variables .env como respaldo.
      */
     protected function getMailConfig(): array
     {
-        $cmsFile = storage_path('cms/pachalab_content.json');
-        $cms = [];
-        if (File::exists($cmsFile)) {
-            $cms = json_decode(File::get($cmsFile), true) ?: [];
-        }
+        $cms = CmsContentLoader::load();
+
+        $pick = function (string $key, $default = '') use ($cms) {
+            return (isset($cms[$key]) && $cms[$key] !== '') ? $cms[$key] : $default;
+        };
 
         return [
-            'host' => $cms['mail_host'] ?? env('MAIL_HOST', 'mail.pachabol.com'),
-            'port' => (int) ($cms['mail_port'] ?? env('MAIL_PORT', 465)),
-            'encryption' => strtolower($cms['mail_encryption'] ?? env('MAIL_ENCRYPTION', 'ssl')),
-            'username' => $cms['mail_username'] ?? env('MAIL_USERNAME', 'notificaciones@pachabol.com'),
-            'password' => $cms['mail_password'] ?? env('MAIL_PASSWORD', ''),
-            'from_address' => $cms['mail_from_address'] ?? env('MAIL_FROM_ADDRESS', 'notificaciones@pachabol.com'),
-            'from_name' => $cms['mail_from_name'] ?? env('MAIL_FROM_NAME', 'PachaLab - Cotizaciones'),
-            'notify_email' => $cms['mail_notify_recipient'] ?? 'laboratorio@pachabol.com',
+            'host' => $pick('mail_host', env('MAIL_HOST', 'mail.pachabol.com')),
+            'port' => (int) $pick('mail_port', env('MAIL_PORT', 465)),
+            'encryption' => strtolower((string) $pick('mail_encryption', env('MAIL_ENCRYPTION', 'ssl'))),
+            'username' => $pick('mail_username', env('MAIL_USERNAME', 'notificaciones@pachabol.com')),
+            'password' => $pick('mail_password', env('MAIL_PASSWORD', '')),
+            'from_address' => $pick('mail_from_address', env('MAIL_FROM_ADDRESS', 'notificaciones@pachabol.com')),
+            'from_name' => $pick('mail_from_name', env('MAIL_FROM_NAME', 'PachaLab - Cotizaciones')),
+            'notify_email' => $pick('mail_notify_recipient', 'laboratorio@pachabol.com'),
             'attach_pdf' => (bool) ($cms['mail_attach_pdf'] ?? 1),
             'notify_client' => (bool) ($cms['mail_notify_client'] ?? 1),
             'notify_team' => (bool) ($cms['mail_notify_team'] ?? 1),

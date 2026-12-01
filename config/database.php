@@ -64,6 +64,21 @@ return [
             ]) : [],
         ],
 
+        'pachadash_cms' => [
+            'driver' => 'mysql',
+            'host' => env('CMS_DB_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('CMS_DB_PORT', env('DB_PORT', '3306')),
+            'database' => env('CMS_DB_DATABASE', 'pachadash'),
+            'username' => env('CMS_DB_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('CMS_DB_PASSWORD', env('DB_PASSWORD', '')),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+        ],
+
         'mariadb' => [
             'driver' => 'mariadb',
             'url' => env('DB_URL'),
@@ -74,7 +89,7 @@ return [
             'password' => env('DB_PASSWORD', ''),
             'unix_socket' => env('DB_SOCKET', ''),
             'charset' => env('DB_CHARSET', 'utf8mb4'),
-            'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
+            'collation' => 'utf8mb4_unicode_ci',
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
